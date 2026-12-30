@@ -65,7 +65,7 @@ async def fetch_with_retries(
     safe_url = redacted_url or url
 
     headers = {
-        "User-Agent": "IOC-Engine/0.1 (ThreatIntel-MVP; +https://github.com/hardikkaurani/IOC-Engine)",
+        "User-Agent": "IOC-Engine/1.0.0 (ThreatIntel-MVP; +https://github.com/hardikkaurani/IOC-Engine)",
         "Accept": "application/json, text/csv, text/plain, */*",
     }
 

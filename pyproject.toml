@@ -1,6 +1,6 @@
 [project]
 name = "ioc-engine"
-version = "0.1.0"
+version = "1.0.0"
 description = "Locally deployable Threat Intelligence MVP for IOC ingestion, normalization, Redis-assisted deduplication, enrichment, and search."
 readme = "README.md"
 requires-python = ">=3.11"

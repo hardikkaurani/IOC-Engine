@@ -40,7 +40,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(
     title=settings.app_name,
-    version="0.1.0",
+    version="1.0.0",
     description="Threat Intelligence MVP for IOC ingestion, normalization, deduplication, enrichment, and search.",
     lifespan=lifespan,
 )

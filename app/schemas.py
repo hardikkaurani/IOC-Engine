@@ -165,4 +165,4 @@ class HealthResponse(BaseModel):
     status: str
     postgres: str
     redis: str
-    version: str = "0.1.0"
+    version: str = "1.0.0"

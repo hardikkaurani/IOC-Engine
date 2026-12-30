@@ -9,6 +9,6 @@
 - **Searchable API & Dashboard**: FastAPI REST API (`/api/v1/iocs`, `/api/v1/feeds`, `/api/v1/stats`, `/health`, `/ready`) and dark-mode Threat Intelligence Dashboard (`/`).
 - **Security & Operations**: Constant-time `X-API-Key` authentication on write endpoints, Redis-backed rate limiting, restricted CORS, Alembic database migrations (`20261231_0001`), non-root Docker execution, and Docker Compose deployment.
 
-## Known Upstream Note
+## Known Upstream & Verification Notes
 
-- Abuse.ch URLhaus public CSV downloads (`/downloads/csv_recent/`) currently return `HTTP 410`; `run_feed_ingestion` isolates this failure cleanly without interrupting other feeds.
+- **URLhaus v2 Export**: Uses the official authenticated URLhaus v2 export (`https://urlhaus-api.abuse.ch/v2/files/exports/{AUTH_KEY}/recent.csv`) with `URLHAUS_AUTH_KEY`, `[REDACTED]` secret masking, and a 5-minute minimum download interval. When `URLHAUS_AUTH_KEY` is unset, `urlhaus` is marked `unconfigured` while other feeds continue operating normally. Live unmocked URLhaus ingestion was not executed in release verification (it requires `URLHAUS_AUTH_KEY`); authenticated download, `401` secret redaction, `429` retry, and cooldown behaviour are verified via `respx`-mocked tests.
