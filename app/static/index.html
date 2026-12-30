@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IOC-Engine — Threat Intelligence Dashboard</title>
+  <style>
+    :root {
+      --bg: #0b111a;
+      --surface: #121a26;
+      --surface-2: #182334;
+      --border: #253348;
+      --text: #e6edf7;
+      --muted: #8fa3bf;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --critical: #ef4444;
+      --high: #f97316;
+      --medium: #eab308;
+      --low: #22c55e;
+      --ok: #10b981;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand h1 { margin: 0; font-size: 1.15rem; font-weight: 700; letter-spacing: 0.02em; }
+    .brand span { color: var(--muted); font-size: 0.85rem; }
+    .health-pills { display: flex; gap: 8px; align-items: center; font-size: 0.8rem; }
+    .pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+    }
+    .pill.ok { border-color: rgba(16, 185, 129, 0.45); color: #6ee7b7; }
+    .pill.bad { border-color: rgba(239, 68, 68, 0.45); color: #fca5a5; }
+    main { max-width: 1400px; margin: 0 auto; padding: 20px 24px 48px; }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .kpi-label { color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; }
+    .kpi-value { font-size: 1.8rem; font-weight: 700; margin-top: 6px; }
+    .kpi-sub { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 13px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    button:hover:not(:disabled) { border-color: var(--accent); background: #1e2c42; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.primary:hover:not(:disabled) { background: var(--accent-hover); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    input, select, textarea {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 10px;
+      font-size: 0.85rem;
+    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+    .filters {
+      display: grid;
+      grid-template-columns: 2fr repeat(4, 1fr) auto;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 960px) { .filters { grid-template-columns: 1fr 1fr; } }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th { color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    tbody tr.clickable:hover { background: var(--surface-2); cursor: pointer; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; word-break: break-all; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+    .sev-critical { background: rgba(239, 68, 68, 0.18); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.4); }
+    .sev-high { background: rgba(249, 115, 22, 0.18); color: #fdba74; border: 1px solid rgba(249, 115, 22, 0.4); }
+    .sev-medium { background: rgba(234, 179, 8, 0.18); color: #fde047; border: 1px solid rgba(234, 179, 8, 0.4); }
+    .sev-low { background: rgba(34, 197, 94, 0.18); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.4); }
+    .tag {
+      display: inline-block;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 1px 7px;
+      border-radius: 5px;
+      font-size: 0.73rem;
+      margin: 1px 3px 1px 0;
+    }
+    .pagination {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 14px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .banner {
+      padding: 10px 14px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+      font-size: 0.85rem;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      display: none;
+    }
+    .banner.show { display: block; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 20px; }
+    @media (max-width: 960px) { .grid-2 { grid-template-columns: 1fr; } }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      max-width: 780px;
+      width: 100%;
+      max-height: 88vh;
+      overflow-y: auto;
+      padding: 20px;
+    }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .modal-header h2 { margin: 0; font-size: 1.05rem; }
+    .rule-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 10px;
+      background: var(--surface-2);
+      border-radius: 6px;
+      margin-bottom: 6px;
+      font-size: 0.83rem;
+    }
+    .pts { font-weight: 700; color: #93c5fd; }
+    .docs-link { color: #93c5fd; font-size: 0.82rem; text-decoration: none; }
+    .kpi-value-sm { font-size: 1.1rem; }
+    .section-card { margin-bottom: 20px; }
+    .toolbar-label { font-size: 0.9rem; margin-right: 4px; }
+    .max-records-label { font-size: 0.8rem; color: var(--muted); }
+    .max-records-input { width: 76px; margin-left: 4px; }
+    .table-scroll { overflow-x: auto; }
+    .muted-text { color: var(--muted); }
+    .card-title { margin-top: 0; font-size: 0.95rem; }
+    .breakdown-box { font-size: 0.85rem; color: var(--muted); }
+    .modal-desc { font-size: 0.84rem; color: var(--muted); margin-top: 0; }
+    .extract-textarea { width: 100%; margin-bottom: 10px; }
+    .extract-actions { justify-content: space-between; width: 100%; }
+    .extract-tags-input { flex: 1; }
+    .extract-result {
+      background: var(--bg);
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      margin-top: 12px;
+      font-size: 0.8rem;
+      max-height: 220px;
+      overflow: auto;
+      display: none;
+    }
+    .api-key-input { width: 170px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>IOC-Engine</h1>
+      <span>Threat Intelligence MVP</span>
+    </div>
+    <div class="health-pills">
+      <input id="api-key-input" type="password" class="api-key-input" placeholder="X-API-Key (for writes)" aria-label="API key for write endpoints" onchange="saveApiKey(this.value)" />
+      <span id="pill-pg" class="pill">Postgres: checking...</span>
+      <span id="pill-redis" class="pill">Redis: checking...</span>
+      <a href="/docs" target="_blank" class="docs-link">API Docs ↗</a>
+    </div>
+  </header>
+
+  <main>
+    <div id="status-banner" class="banner"></div>
+
+    <section class="kpi-grid">
+      <div class="card">
+        <div class="kpi-label">Total Normalized IOCs</div>
+        <div id="kpi-total" class="kpi-value">—</div>
+        <div id="kpi-active" class="kpi-sub">Active: —</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Critical & High Threats</div>
+        <div id="kpi-crit-high" class="kpi-value">—</div>
+        <div id="kpi-sev-sub" class="kpi-sub">Critical: — | High: —</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Source Attributions</div>
+        <div id="kpi-sources" class="kpi-value">—</div>
+        <div id="kpi-types-sub" class="kpi-sub">—</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Last Ingestion Run</div>
+        <div id="kpi-last-run" class="kpi-value kpi-value-sm">—</div>
+        <div id="kpi-last-run-sub" class="kpi-sub">—</div>
+      </div>
+    </section>
+
+    <section class="card section-card">
+      <div class="toolbar">
+        <div class="btn-group">
+          <strong class="toolbar-label">Public Feed Ingestion:</strong>
+          <button class="primary" onclick="triggerIngest(null)">Ingest All Feeds</button>
+          <button onclick="triggerIngest(['feodo_tracker'])">Feodo Tracker</button>
+          <button onclick="triggerIngest(['urlhaus'])">URLhaus</button>
+          <button onclick="triggerIngest(['cisa_kev'])">CISA KEV</button>
+          <button onclick="triggerIngest(['emerging_threats'])">Emerging Threats</button>
+        </div>
+        <div class="btn-group">
+          <label class="max-records-label">Max/feed:
+            <input id="max-records" type="number" value="100" min="1" max="5000" class="max-records-input" />
+          </label>
+          <button onclick="openExtractModal()">+ Extract / Submit IOCs</button>
+          <button onclick="refreshAll()">Refresh</button>
+        </div>
+      </div>
+
+      <div class="filters">
+        <input id="filter-q" type="text" placeholder="Search IOC value (IP, domain, URL, hash, CVE)..." onkeydown="if(event.key==='Enter') loadIOCs(1)" />
+        <select id="filter-type" aria-label="Filter by IOC type" onchange="loadIOCs(1)">
+          <option value="">All Types</option>
+          <option value="ip">IP</option>
+          <option value="domain">Domain</option>
+          <option value="url">URL</option>
+          <option value="cve">CVE</option>
+          <option value="sha256">SHA256</option>
+          <option value="sha1">SHA1</option>
+          <option value="md5">MD5</option>
+        </select>
+        <select id="filter-severity" aria-label="Filter by severity" onchange="loadIOCs(1)">
+          <option value="">All Severities</option>
+          <option value="critical">Critical</option>
+          <option value="high">High</option>
+          <option value="medium">Medium</option>
+          <option value="low">Low</option>
+        </select>
+        <select id="filter-source" aria-label="Filter by source" onchange="loadIOCs(1)">
+          <option value="">All Sources</option>
+          <option value="feodo_tracker">feodo_tracker</option>
+          <option value="urlhaus">urlhaus</option>
+          <option value="cisa_kev">cisa_kev</option>
+          <option value="emerging_threats">emerging_threats</option>
+          <option value="manual">manual</option>
+          <option value="manual_extract">manual_extract</option>
+        </select>
+        <input id="filter-min-score" type="number" min="0" max="100" placeholder="Min score" onchange="loadIOCs(1)" />
+        <button class="primary" onclick="loadIOCs(1)">Search</button>
+      </div>
+
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Type</th>
+              <th>Normalized Value</th>
+              <th>Score</th>
+              <th>Severity</th>
+              <th>Sources</th>
+              <th>Obs</th>
+              <th>Tags</th>
+              <th>Last Seen</th>
+            </tr>
+          </thead>
+          <tbody id="ioc-tbody">
+            <tr><td colspan="8" class="muted-text">Loading IOCs...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="pagination">
+        <span id="page-info">Page 1 of 1</span>
+        <div class="btn-group">
+          <button id="btn-prev" onclick="changePage(-1)">Prev</button>
+          <button id="btn-next" onclick="changePage(1)">Next</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid-2">
+      <div class="card">
+        <h3 class="card-title">Recent Ingestion Runs</h3>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Source</th>
+                <th>Status</th>
+                <th>Fetched</th>
+                <th>New</th>
+                <th>Dedup</th>
+                <th>Malformed</th>
+              </tr>
+            </thead>
+            <tbody id="runs-tbody">
+              <tr><td colspan="6" class="muted-text">No runs yet</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <h3 class="card-title">Distribution by Source & Type</h3>
+        <div id="breakdown-box" class="breakdown-box">Loading...</div>
+      </div>
+    </section>
+  </main>
+
+  <!-- IOC Detail Modal -->
+  <div id="detail-modal" class="modal-backdrop" onclick="if(event.target===this) closeModal('detail-modal')">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>IOC Details & Transparent Scoring</h2>
+        <button onclick="closeModal('detail-modal')">Close</button>
+      </div>
+      <div id="detail-content"></div>
+    </div>
+  </div>
+
+  <!-- Extract / Submit Modal -->
+  <div id="extract-modal" class="modal-backdrop" onclick="if(event.target===this) closeModal('extract-modal')">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>Extract & Ingest IOCs from Raw Text</h2>
+        <button onclick="closeModal('extract-modal')">Close</button>
+      </div>
+      <p class="modal-desc">
+        Paste threat reports, logs, or defanged indicators (e.g. <code>hxxps://evil[.]example[.]com/payload</code>, <code>185[.]220[.]101[.]1</code>, <code>CVE-2024-3094</code>).
+      </p>
+      <textarea id="extract-text" rows="6" class="extract-textarea" placeholder="Paste raw text here..."></textarea>
+      <div class="btn-group extract-actions">
+        <input id="extract-tags" type="text" placeholder="Optional tags (comma-separated)" class="extract-tags-input" />
+        <button onclick="runExtract(false)">Preview Extract</button>
+        <button class="primary" onclick="runExtract(true)">Extract & Ingest</button>
+      </div>
+      <pre id="extract-result" class="extract-result"></pre>
+    </div>
+  </div>
+
+  <script>
+    let currentPage = 1;
+    let totalPages = 1;
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function showBanner(msg, isError = false) {
+      const el = document.getElementById('status-banner');
+      el.textContent = msg;
+      el.style.borderColor = isError ? 'rgba(239,68,68,0.5)' : 'rgba(59,130,246,0.5)';
+      el.classList.add('show');
+    }
+
+    async function loadHealth() {
+      try {
+        const res = await fetch('/health');
+        const data = await res.json();
+        const pg = document.getElementById('pill-pg');
+        const rd = document.getElementById('pill-redis');
+        pg.textContent = `Postgres: ${data.postgres}`;
+        pg.className = `pill ${data.postgres === 'ok' ? 'ok' : 'bad'}`;
+        rd.textContent = `Redis: ${data.redis}`;
+        rd.className = `pill ${data.redis === 'ok' ? 'ok' : 'bad'}`;
+      } catch {
+        // ignore
+      }
+    }
+
+    async function loadStats() {
+      const res = await fetch('/api/v1/stats');
+      if (!res.ok) return;
+      const data = await res.json();
+      document.getElementById('kpi-total').textContent = data.total_iocs;
+      document.getElementById('kpi-active').textContent = `Active: ${data.active_iocs}`;
+      const crit = data.by_severity.critical || 0;
+      const high = data.by_severity.high || 0;
+      document.getElementById('kpi-crit-high').textContent = crit + high;
+      document.getElementById('kpi-sev-sub').textContent = `Critical: ${crit} | High: ${high}`;
+      document.getElementById('kpi-sources').textContent = data.total_sources_records;
+      const typesSummary = Object.entries(data.by_type).map(([k, v]) => `${k}: ${v}`).join(' · ') || 'No data';
+      document.getElementById('kpi-types-sub').textContent = typesSummary;
+
+      if (data.recent_runs.length > 0) {
+        const r = data.recent_runs[0];
+        document.getElementById('kpi-last-run').textContent = `${r.source_name} (${r.status})`;
+        document.getElementById('kpi-last-run-sub').textContent = `New: ${r.records_new} | Dedup: ${r.records_deduplicated} | Malformed: ${r.records_malformed}`;
+      }
+
+      const runsBody = document.getElementById('runs-tbody');
+      if (data.recent_runs.length === 0) {
+        runsBody.innerHTML = '<tr><td colspan="6" style="color:var(--muted);">No ingestion runs yet</td></tr>';
+      } else {
+        runsBody.innerHTML = data.recent_runs.map(r => `
+          <tr>
+            <td>${esc(r.source_name)}</td>
+            <td>${esc(r.status)}</td>
+            <td>${r.records_fetched}</td>
+            <td>${r.records_new}</td>
+            <td>${r.records_deduplicated}</td>
+            <td>${r.records_malformed}</td>
+          </tr>
+        `).join('');
+      }
+
+      const srcHtml = Object.entries(data.by_source).map(([k, v]) => `<span class="tag">${esc(k)}: ${v}</span>`).join(' ') || 'None';
+      const typeHtml = Object.entries(data.by_type).map(([k, v]) => `<span class="tag">${esc(k)}: ${v}</span>`).join(' ') || 'None';
+      const sevHtml = Object.entries(data.by_severity).map(([k, v]) => `<span class="tag">${esc(k)}: ${v}</span>`).join(' ') || 'None';
+      document.getElementById('breakdown-box').innerHTML = `
+        <div style="margin-bottom:10px;"><strong>By Source:</strong><br/>${srcHtml}</div>
+        <div style="margin-bottom:10px;"><strong>By Type:</strong><br/>${typeHtml}</div>
+        <div><strong>By Severity:</strong><br/>${sevHtml}</div>
+      `;
+    }
+
+    async function loadIOCs(page = 1) {
+      currentPage = page;
+      const params = new URLSearchParams({ page: String(page), page_size: '20' });
+      const q = document.getElementById('filter-q').value.trim();
+      const t = document.getElementById('filter-type').value;
+      const sev = document.getElementById('filter-severity').value;
+      const src = document.getElementById('filter-source').value;
+      const minScore = document.getElementById('filter-min-score').value.trim();
+      if (q) params.set('q', q);
+      if (t) params.set('ioc_type', t);
+      if (sev) params.set('severity', sev);
+      if (src) params.set('source', src);
+      if (minScore) params.set('min_score', minScore);
+
+      const res = await fetch(`/api/v1/iocs?${params.toString()}`);
+      if (!res.ok) {
+        showBanner(`Failed to load IOCs (HTTP ${res.status})`, true);
+        return;
+      }
+      const data = await res.json();
+      totalPages = data.total_pages || 1;
+      document.getElementById('page-info').textContent = `Page ${data.page} of ${totalPages} (${data.total} total)`;
+      document.getElementById('btn-prev').disabled = data.page <= 1;
+      document.getElementById('btn-next').disabled = data.page >= totalPages;
+
+      const tbody = document.getElementById('ioc-tbody');
+      if (!data.items || data.items.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" style="color:var(--muted);">No IOCs match your filters. Try ingesting a public feed above.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = data.items.map(ioc => {
+        const sources = (ioc.sources || []).map(s => `<span class="tag">${esc(s.source_name)}</span>`).join('');
+        const tags = (ioc.tags || []).slice(0, 4).map(tg => `<span class="tag">${esc(tg)}</span>`).join('');
+        const seen = ioc.last_seen ? new Date(ioc.last_seen).toLocaleString() : '—';
+        return `
+          <tr class="clickable" onclick="openIOCDetail(${ioc.id})">
+            <td><span class="tag">${esc(ioc.ioc_type)}</span></td>
+            <td class="mono">${esc(ioc.value)}</td>
+            <td><strong>${ioc.threat_score}</strong></td>
+            <td><span class="badge sev-${esc(ioc.severity)}">${esc(ioc.severity)}</span></td>
+            <td>${sources}</td>
+            <td>${ioc.observation_count}</td>
+            <td>${tags}</td>
+            <td style="white-space:nowrap;color:var(--muted);">${esc(seen)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function changePage(delta) {
+      const next = currentPage + delta;
+      if (next >= 1 && next <= totalPages) loadIOCs(next);
+    }
+
+    function getWriteHeaders() {
+      const headers = { 'Content-Type': 'application/json' };
+      const key = sessionStorage.getItem('ioc_engine_api_key') || '';
+      if (key) headers['X-API-Key'] = key;
+      return headers;
+    }
+
+    function saveApiKey(val) {
+      if (val && val.trim()) {
+        sessionStorage.setItem('ioc_engine_api_key', val.trim());
+      } else {
+        sessionStorage.removeItem('ioc_engine_api_key');
+      }
+    }
+
+    async function triggerIngest(sources) {
+      const maxRecords = parseInt(document.getElementById('max-records').value || '100', 10);
+      showBanner(`Ingesting ${sources ? sources.join(', ') : 'all public feeds'} (max ${maxRecords} per feed)...`);
+      try {
+        const res = await fetch('/api/v1/feeds/ingest', {
+          method: 'POST',
+          headers: getWriteHeaders(),
+          body: JSON.stringify({ sources, max_records: maxRecords }),
+        });
+        if (!res.ok) {
+          showBanner(`Ingestion failed (HTTP ${res.status}): ${await res.text()}`, true);
+          return;
+        }
+        const runs = await res.json();
+        const summary = runs.map(r => `${r.source_name}: ${r.status} (new=${r.records_new}, dedup=${r.records_deduplicated}, malformed=${r.records_malformed})`).join(' | ');
+        showBanner(`Ingestion finished — ${summary}`);
+        await refreshAll();
+      } catch (err) {
+        showBanner(`Ingestion error: ${err}`, true);
+      }
+    }
+
+    async function openIOCDetail(id) {
+      const res = await fetch(`/api/v1/iocs/${id}`);
+      if (!res.ok) return;
+      const ioc = await res.json();
+      const rulesHtml = (ioc.score_breakdown || []).map(r => `
+        <div class="rule-row">
+          <span><strong>${esc(r.rule)}</strong>: ${esc(r.reason)}</span>
+          <span class="pts">${r.points >= 0 ? '+' : ''}${r.points}</span>
+        </div>
+      `).join('');
+      const sourcesHtml = (ioc.sources || []).map(s => `
+        <div style="padding:8px;border:1px solid var(--border);border-radius:6px;margin-bottom:6px;font-size:0.82rem;">
+          <div><strong>${esc(s.source_name)}</strong> (confidence: ${s.confidence}%)</div>
+          <div style="color:var(--muted);">Description: ${esc(s.description || '—')}</div>
+          <div style="color:var(--muted);">Ingested: ${esc(s.ingested_at)} | Last observed: ${esc(s.last_observed_at)}</div>
+        </div>
+      `).join('');
+
+      document.getElementById('detail-content').innerHTML = `
+        <div style="margin-bottom:12px;">
+          <span class="tag">${esc(ioc.ioc_type)}</span>
+          <span class="badge sev-${esc(ioc.severity)}">${esc(ioc.severity)} (${ioc.threat_score}/100)</span>
+        </div>
+        <div class="mono" style="font-size:1rem;margin-bottom:10px;">${esc(ioc.value)}</div>
+        <div style="font-size:0.82rem;color:var(--muted);margin-bottom:14px;">
+          First seen: ${esc(ioc.first_seen)} | Last seen: ${esc(ioc.last_seen)} | Observations: ${ioc.observation_count}
+        </div>
+        <h4 style="margin:10px 0 6px;">Transparent Score Breakdown</h4>
+        ${rulesHtml || '<div style="color:var(--muted);">No rules recorded</div>'}
+        <h4 style="margin:14px 0 6px;">Source Attributions</h4>
+        ${sourcesHtml}
+        <h4 style="margin:14px 0 6px;">Local Enrichment</h4>
+        <pre style="background:var(--bg);padding:10px;border-radius:6px;border:1px solid var(--border);font-size:0.78rem;overflow:auto;">${esc(JSON.stringify(ioc.enrichment, null, 2))}</pre>
+      `;
+      document.getElementById('detail-modal').classList.add('open');
+    }
+
+    function openExtractModal() {
+      document.getElementById('extract-result').style.display = 'none';
+      document.getElementById('extract-modal').classList.add('open');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove('open');
+    }
+
+    async function runExtract(ingest) {
+      const text = document.getElementById('extract-text').value;
+      const tags = document.getElementById('extract-tags').value.split(',').map(s => s.trim()).filter(Boolean);
+      const res = await fetch('/api/v1/iocs/extract', {
+        method: 'POST',
+        headers: getWriteHeaders(),
+        body: JSON.stringify({ text, ingest, tags }),
+      });
+      const box = document.getElementById('extract-result');
+      box.style.display = 'block';
+      if (!res.ok) {
+        box.textContent = `Error HTTP ${res.status}: ${await res.text()}`;
+        return;
+      }
+      const data = await res.json();
+      box.textContent = JSON.stringify(data, null, 2);
+      if (ingest) await refreshAll();
+    }
+
+    async function refreshAll() {
+      await Promise.all([loadHealth(), loadStats(), loadIOCs(currentPage)]);
+    }
+
+    const savedKey = sessionStorage.getItem('ioc_engine_api_key');
+    if (savedKey) document.getElementById('api-key-input').value = savedKey;
+    refreshAll();
+  </script>
+</body>
+</html>
