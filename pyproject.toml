@@ -52,3 +52,6 @@ venv = ".venv"
 extraPaths = ["."]
 pythonVersion = "3.11"
 typeCheckingMode = "basic"
+
+[tool.setuptools.packages.find]
+include = ["app*"]
